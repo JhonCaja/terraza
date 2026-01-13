@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Terraza | Salchipapas & Grill Perú</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <!-- Bibliotecas para PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
+
+        * { font-family: 'Poppins', sans-serif; }
+        body { scroll-behavior: smooth; background-color: #020617; overflow-x: hidden; }
+        
+        /* Estilo del Slider del Hero */
+        .hero-slider-container {
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+        }
+        .hero-slide {
+            position: absolute;
+            inset: 0;
+            background-size: cover;
+            background-position: center;
+            opacity: 0;
+            transition: opacity 1.5s ease-in-out;
+        }
+        .hero-slide.active { opacity: 1; }
+        .hero-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgba(2, 6, 23, 0.6), rgba(2, 6, 23, 0.95));
+        }
+
+        .glass { background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(16px); }
+        .glass-dark { background: rgba(2, 6, 23, 0.98); backdrop-filter: blur(20px); }
+        
+        /* Carrusel interactivo */
+        .marquee-container {
+            display: flex;
+            overflow-x: auto;
+            cursor: grab;
+            user-select: none;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding-bottom: 2rem;
+            padding-top: 1rem;
+        }
+        .marquee-container::-webkit-scrollbar { display: none; }
+        .marquee-container:active { cursor: grabbing; }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #0f172a; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #f97316; border-radius: 10px; }
+
+        .card-hover:hover { transform: translateY(-10px); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .step-hidden { display: none; }
+    </style>
+</head>
+<body class="text-slate-200">
+
+    <!-- SIDEBAR DEL CARRITO -->
+    <div id="cartSidebar" class="fixed inset-y-0 right-0 w-full md:w-96 glass border-l border-slate-700 z-[60] transform translate-x-full transition-transform duration-500 flex flex-col shadow-2xl text-white">
+        <div class="p-6 border-b border-slate-700 flex justify-between items-center bg-slate-900/50">
+            <h2 class="text-xl font-black text-orange-500 uppercase tracking-tighter italic">Tu Pedido</h2>
+            <button onclick="toggleCart()" class="p-2 hover:bg-slate-800 rounded-full transition text-slate-400 hover:text-white">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+        </div>
+        
+        <div id="cartItems" class="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
+            <div class="text-center text-slate-500 py-10 italic">Tu carrito está vacío...</div>
+        </div>
+
+        <div class="p-6 border-t border-slate-700 bg-slate-900/50">
+            <div class="flex justify-between items-center mb-6">
+                <span class="text-slate-400 font-bold uppercase tracking-widest text-base">Total:</span>
+                <span id="cartTotal" class="text-3xl font-black italic">S/ 0.00</span>
+            </div>
+            <button onclick="openCheckoutModal()" class="w-full bg-orange-600 hover:bg-orange-500 text-white py-4 rounded-2xl font-bold transition shadow-lg shadow-orange-600/20 active:scale-95 uppercase italic tracking-wider text-base">
+                Confirmar Compra
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE CHECKOUT -->
+    <div id="checkoutModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[70] hidden items-center justify-center p-4">
+        <div id="step1" class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-[2.5rem] p-8 animate__animated animate__zoomIn">
+            <h2 class="text-2xl font-black mb-2 uppercase italic text-orange-500">Tus Datos</h2>
+            <p class="text-slate-500 text-sm mb-6 italic text-white">Completa tus datos para procesar el pedido.</p>
+            <form id="orderForm" class="space-y-4 text-base">
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase ml-2 text-white text-white">Nombre Completo</label>
+                    <input type="text" id="clientName" required class="w-full bg-slate-800 border border-slate-700 rounded-2xl px-5 py-3 focus:outline-none focus:border-orange-500 transition text-white" placeholder="Ej. Juan Pérez">
+                </div>
+                <div class="grid grid-cols-2 gap-4 text-white">
+                    <div>
+                        <label class="text-xs font-bold text-slate-400 uppercase ml-2">Celular</label>
+                        <input type="tel" id="clientPhone" required class="w-full bg-slate-800 border border-slate-700 rounded-2xl px-5 py-3 focus:outline-none focus:border-orange-500 transition text-white" placeholder="900 000 000">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-400 uppercase ml-2">Modalidad</label>
+                        <select id="orderType" class="w-full bg-slate-800 border border-slate-700 rounded-2xl px-5 py-3 focus:outline-none focus:border-orange-500 transition appearance-none cursor-pointer italic font-bold text-white">
+                            <option value="Local">Consumo en Local</option>
+                            <option value="Delivery">A Domicilio</option>
+                            <option value="Recojo">Para Recoger</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase ml-2 text-white">Dirección / Distrito</label>
+                    <input type="text" id="clientAddress" class="w-full bg-slate-800 border border-slate-700 rounded-2xl px-5 py-3 focus:outline-none focus:border-orange-500 transition text-white" placeholder="Av. Los Pinos 123, Chupaca...">
+                </div>
+                <div class="pt-4 flex gap-4 text-white">
+                    <button type="button" onclick="closeCheckoutModal()" class="flex-1 border border-slate-700 hover:bg-slate-800 py-4 rounded-2xl font-bold transition uppercase text-base">Cerrar</button>
+                    <button type="submit" class="flex-1 bg-orange-600 hover:bg-orange-500 py-4 rounded-2xl font-bold transition uppercase text-base">Siguiente</button>
+                </div>
+            </form>
+        </div>
+
+        <div id="step2" class="step-hidden bg-slate-900 border border-slate-700 w-full max-w-lg rounded-[2.5rem] p-8 animate__animated animate__fadeInUp">
+            <h2 class="text-2xl font-black mb-4 uppercase italic text-orange-500 text-center tracking-tighter underline decoration-slate-800">Resumen del Pedido</h2>
+            <div id="orderSummary" class="bg-slate-800/50 rounded-3xl p-6 mb-4 text-base space-y-2 max-h-48 overflow-y-auto custom-scrollbar border border-slate-700/50 text-white font-medium italic"></div>
+            <div id="clientInfoPreview" class="bg-orange-500/5 rounded-2xl p-4 mb-6 text-xs text-slate-400 grid grid-cols-2 gap-2 border border-orange-500/10 uppercase tracking-tighter font-bold"></div>
+            <div class="space-y-4 text-white">
+                <button onclick="sendOrderToWhatsApp()" id="btnWhatsApp" class="w-full bg-green-600 hover:bg-green-500 text-white py-4 rounded-2xl font-bold shadow-xl shadow-green-600/20 transition flex items-center justify-center gap-2 uppercase italic tracking-widest text-base">
+                    Confirmar por WhatsApp
+                </button>
+                <button onclick="downloadOrderPDF()" id="btnDownloadPDF" class="w-full bg-slate-800 border border-slate-700 hover:bg-slate-700 py-4 rounded-2xl font-bold transition flex items-center justify-center gap-2 step-hidden uppercase italic text-base text-white">
+                    Descargar Ticket PDF
+                </button>
+                <button onclick="backToStep1()" class="w-full text-slate-500 hover:text-slate-300 text-xs uppercase font-bold transition italic tracking-widest text-center">← Volver a editar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NAVBAR -->
+    <header class="fixed w-full z-50 top-6 px-4">
+        <nav class="max-w-6xl mx-auto flex items-center border border-slate-700 px-6 py-4 rounded-full text-white text-base glass">
+            <a href="#" class="flex items-center gap-2 group">
+                <svg width="36" height="36" viewBox="0 0 32 32" fill="none" class="group-hover:rotate-180 transition-transform duration-500"><circle cx="4.706" cy="16" r="4.706" fill="#f97316" /><circle cx="16.001" cy="4.706" r="4.706" fill="#fb923c" /><circle cx="16.001" cy="27.294" r="4.706" fill="#fb923c" /><circle cx="27.294" cy="16" r="4.706" fill="#f97316" /></svg>
+                <span class="font-extrabold tracking-widest text-xl hidden sm:block uppercase tracking-tighter italic">TERRAZA</span>
+            </a>
+            <div class="hidden md:flex items-center gap-10 ml-10 font-medium uppercase tracking-tighter italic">
+                <a href="#inicio" class="relative overflow-hidden h-6 group">
+                    <span class="block group-hover:-translate-y-full transition-transform duration-300 text-white">Inicio</span>
+                    <span class="block absolute top-full left-0 group-hover:translate-y-[-100%] transition-transform duration-300 text-orange-400 font-black">Inicio</span>
+                </a>
+                <a href="#promociones" class="relative overflow-hidden h-6 group">
+                    <span class="block group-hover:-translate-y-full transition-transform duration-300 text-white">Ofertas</span>
+                    <span class="block absolute top-full left-0 group-hover:translate-y-[-100%] transition-transform duration-300 text-orange-400 font-black">Promos</span>
+                </a>
+                <a href="#menu" class="relative overflow-hidden h-6 group">
+                    <span class="block group-hover:-translate-y-full transition-transform duration-300 text-white">La Carta</span>
+                    <span class="block absolute top-full left-0 group-hover:translate-y-[-100%] transition-transform duration-300 text-orange-400 font-black">Menú</span>
+                </a>
+                <a href="#testimonios" class="relative overflow-hidden h-6 group">
+                    <span class="block group-hover:-translate-y-full transition-transform duration-300 text-white">Opiniones</span>
+                    <span class="block absolute top-full left-0 group-hover:translate-y-[-100%] transition-transform duration-300 text-orange-400 font-black tracking-tighter">Clientes</span>
+                </a>
+                <a href="#ubicacion" class="relative overflow-hidden h-6 group">
+                    <span class="block group-hover:-translate-y-full transition-transform duration-300 text-white">Ubicación</span>
+                    <span class="block absolute top-full left-0 group-hover:translate-y-[-100%] transition-transform duration-300 text-orange-400 font-black">Local</span>
+                </a>
+            </div>
+            <div class="ml-auto flex items-center gap-4">
+                <button onclick="toggleCart()" class="relative p-3 bg-slate-800 rounded-full hover:bg-slate-700 transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span id="cartCount" class="absolute -top-1 -right-1 bg-orange-500 text-white text-[10px] font-bold w-6 h-6 flex items-center justify-center rounded-full transition-all duration-300">0</span>
+                </button>
+                <button id="menuToggle" class="md:hidden text-white p-2">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- HERO SECTION -->
+    <section id="inicio" class="relative min-h-screen flex items-center justify-center pt-20 px-6 overflow-hidden text-white">
+        <div class="hero-slider-container" id="hero-slider">
+            <div class="hero-slide active" style="background-image: url('https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=1920&q=80');"></div>
+            <div class="hero-slide" style="background-image: url('https://peru.info/cms/files/publicacion/publicacion_20241115_123829.jpg');"></div>
+            <div class="hero-slide" style="background-image: url('https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?auto=format&fit=crop&w=1920&q=80');"></div>
+            <div class="hero-slide" style="background-image: url('https://images.unsplash.com/photo-1514326640560-7d063ef2aed5?auto=format&fit=crop&w=1920&q=80');"></div>
+            <div class="hero-overlay"></div>
+        </div>
+
+        <div class="max-w-4xl text-center relative z-10 animate__animated animate__fadeIn">
+            <h1 class="text-6xl md:text-9xl font-black mb-6 leading-tight uppercase italic tracking-tighter">La <span class="text-orange-500">Terraza</span></h1>
+            <p class="text-lg md:text-2xl text-slate-200 mb-10 max-w-2xl mx-auto italic font-medium">Sabor auténtico a las brasas y salchipapas de autor en Huancaino.</p>
+            <div class="flex flex-wrap justify-center gap-4">
+                <a href="#menu" class="bg-orange-600 hover:bg-orange-500 px-12 py-5 rounded-full font-bold transition shadow-2xl shadow-orange-600/30 uppercase italic tracking-widest text-white text-base">Pedir ahora</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- PROMOCIONES -->
+    <section id="promociones" class="py-24 bg-slate-950 overflow-hidden text-white">
+        <div class="max-w-6xl mx-auto text-center mb-16 px-6">
+            <h2 class="text-4xl md:text-6xl font-black uppercase italic tracking-tighter mb-4 italic">Combos <span class="text-orange-500 underline decoration-slate-800">Especiales</span></h2>
+            <p class="text-slate-500 italic text-sm md:text-lg">Nuestras mejores ofertas seleccionadas para ti.</p>
+        </div>
+        <div class="marquee-container py-10 px-8 gap-12" id="promoMarquee"></div>
+    </section>
+
+    <!-- MENÚ -->
+    <section id="menu" class="py-24 px-4 md:px-6 bg-slate-900 text-white">
+        <div class="max-w-6xl mx-auto text-white">
+            <h2 class="text-center text-4xl md:text-5xl font-black mb-12 md:mb-16 uppercase italic tracking-tighter">Nuestra <span class="text-orange-500 italic underline decoration-slate-800">Carta</span></h2>
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-8" id="menuGrid"></div>
+        </div>
+    </section>
+
+    <!-- TESTIMONIOS -->
+    <section id="testimonios" class="py-24 bg-slate-950 overflow-hidden text-white">
+        <div class="max-w-6xl mx-auto text-center mb-12 px-6">
+            <h2 class="text-3xl md:text-4xl font-black uppercase italic tracking-tighter">Voces de la <span class="text-orange-500 underline decoration-slate-800 text-white font-black italic">Terraza</span></h2>
+        </div>
+        <div class="marquee-container py-5" id="row1"></div>
+        <div class="marquee-container py-5 mt-4" id="row2"></div>
+    </section>
+
+    <!-- SECCIÓN UBICACIÓN -->
+    <section id="ubicacion" class="py-24 bg-slate-900 px-6 text-white text-white">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+            <div>
+                <h2 class="text-4xl md:text-6xl font-black uppercase italic tracking-tighter mb-8 leading-tight italic">Visítanos <br><span class="text-orange-500 underline decoration-slate-800 font-black italic">en Chupaca</span></h2>
+                <div class="space-y-6">
+                    <div class="flex items-start gap-6 p-8 bg-slate-800/40 rounded-[2.5rem] border border-slate-700/50 card-hover text-white">
+                        <div class="text-4xl">📍</div>
+                        <div>
+                            <p class="font-black text-xl uppercase italic text-orange-500 mb-1">Dirección</p>
+                            <p class="text-slate-300 font-medium text-base">Av. Gastronomía 123, Chupaca (A una cuadra de la Plaza)</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-6 p-8 bg-slate-800/40 rounded-[2.5rem] border border-slate-700/50 card-hover text-white">
+                        <div class="text-4xl">⏰</div>
+                        <div>
+                            <p class="font-black text-xl uppercase italic text-orange-500 mb-1">Horario</p>
+                            <p class="text-slate-300 font-medium text-base text-white text-white">Lunes a Domingo: 6:00 PM - 11:30 PM</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <div class="rounded-[3.5rem] overflow-hidden border-8 border-slate-800 shadow-3xl h-[400px] md:h-[600px] relative group text-white">
+                    <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3901.7643324683416!2d-75.28913988518723!3d-12.059714891458897!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x910e97669d06b129%3A0x6a0c5c4e3e3b3e!2sChupaca!5e0!3m2!1ses!2spe!4v1620000000000!5m2!1ses!2spe" width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+                    <div class="absolute inset-0 pointer-events-none border border-orange-500/20 rounded-[3.5rem] group-hover:border-orange-500 transition duration-500 text-white text-white"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER ARREGLADO (SISTEMA DE COLUMNAS GRID PROFESIONAL) -->
+    <footer class="bg-black border-t border-slate-900 pt-20 pb-10 px-6 md:px-24">
+        <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
+            
+            <!-- Columna 1: Logo y Eslogan -->
+            <div class="flex flex-col gap-6 max-md:items-center max-md:text-center">
+                <a href="#" class="group flex items-center gap-3">
+                    <svg width="40" height="42" viewBox="0 0 31 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="m8.75 5.3 6.75 3.884 6.75-3.885M8.75 28.58v-7.755L2 16.939m27 0-6.75 3.885v7.754M2.405 9.408 15.5 16.954l13.095-7.546M15.5 32V16.939M29 22.915V10.962a2.98 2.98 0 0 0-1.5-2.585L17 2.4a3.01 3.01 0 0 0-3 0L3.5 8.377A3 3 0 0 0 2 10.962v11.953A2.98 2.98 0 0 0 3.5 25.5L14 31.477a3.01 3.01 0 0 0 3 0L27.5 25.5a3 3 0 0 0 1.5-2.585" stroke="url(#footerGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <defs><linearGradient id="footerGrad" x1="15.5" y1="2" x2="15.5" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#f97316"/><stop offset="1" stop-color="#383838"/></linearGradient></defs>
+                    </svg>
+                    <span class="text-white font-black text-2xl italic group-hover:text-orange-500 transition uppercase tracking-tighter">TERRAZA</span>
+                </a>
+                <p class="text-slate-400 text-base leading-relaxed italic max-w-xs">
+                    El sabor artesanal oficial que une a Chupaca cada noche. Elevando el estándar de la comida rápida en Junín.
+                </p>
+                <div class="flex items-center gap-5">
+                    <a href="#" class="text-slate-500 hover:text-orange-500 transition font-bold uppercase tracking-widest text-xs italic">Instagram</a>
+                    <a href="#" class="text-slate-500 hover:text-orange-500 transition font-bold uppercase tracking-widest text-xs italic">Facebook</a>
+                </div>
+            </div>
+
+            <!-- Columna 2: Menú -->
+            <div class="max-md:items-center max-md:text-center flex flex-col">
+                <p class="text-white font-bold mb-6 uppercase tracking-widest text-base italic underline decoration-orange-500 decoration-2 underline-offset-8">Nuestra Carta</p>
+                <ul class="space-y-3 font-medium text-slate-400 text-base">
+                    <li><a href="#menu" class="hover:text-orange-500 transition italic">Salchipapas Poderosas</a></li>
+                    <li><a href="#menu" class="hover:text-orange-500 transition italic">Pollos & Brasas</a></li>
+                    <li><a href="#promociones" class="hover:text-orange-500 transition italic">Combos Familiares</a></li>
+                    <li><a href="#menu" class="hover:text-orange-500 transition italic">Bebidas Naturales</a></li>
+                </ul>
+            </div>
+
+            <!-- Columna 3: Información -->
+            <div class="max-md:items-center max-md:text-center flex flex-col text-white">
+                <p class="text-white font-bold mb-6 uppercase tracking-widest text-base italic underline decoration-orange-500 decoration-2 underline-offset-8">Información</p>
+                <ul class="space-y-3 font-medium text-slate-400 text-base">
+                    <li><a href="#ubicacion" class="hover:text-orange-500 transition italic">Ubicación Local</a></li>
+                    <li><a href="#" class="hover:text-orange-500 transition italic font-black text-orange-500">Trabaja con nosotros</a></li>
+                    <li><a href="#" class="hover:text-orange-500 transition italic">Libro de Reclamos</a></li>
+                    <li><a href="#" class="hover:text-orange-500 transition italic">Términos y condiciones</a></li>
+                </ul>
+            </div>
+
+            <!-- Columna 4: Contacto Rápido -->
+            <div class="max-md:items-center max-md:text-center flex flex-col text-white">
+                <p class="text-white font-bold mb-6 uppercase tracking-widest text-base italic underline decoration-orange-500 decoration-2 underline-offset-8">Contacto</p>
+                <div class="space-y-4">
+                    <p class="text-slate-400 text-base italic">📍 Chupaca, Junín - Perú</p>
+                    <p class="text-slate-400 text-base italic">📞 +51 900 000 000</p>
+                    <button onclick="toggleCart()" class="bg-orange-600 hover:bg-orange-500 text-white px-6 py-3 rounded-full font-bold uppercase italic text-xs tracking-widest transition shadow-lg shadow-orange-600/20 active:scale-95">Pedir por WhatsApp</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barra Inferior de Copyright -->
+        <div class="max-w-6xl mx-auto border-t border-slate-900 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-white">
+            <p class="text-xs opacity-40 font-black uppercase tracking-widest italic">
+                © 2026 La Terraza Grill Chupaca. Todos los derechos reservados.
+            </p>
+            <div class="flex items-center gap-2 text-xs font-bold italic text-slate-500 uppercase tracking-tighter">
+                Diseñado con <span class="text-orange-500">♥</span> por Jhon Caja Vilca
+            </div>
+        </div>
+    </footer>
+
+    <!-- MENÚ MÓVIL -->
+    <div id="mobileMenu" class="hidden fixed inset-0 z-[100] glass-dark flex-col items-center justify-center gap-10 animate__animated animate__fadeIn text-white text-white">
+        <button onclick="document.getElementById('menuToggle').click()" class="absolute top-10 right-10 text-white text-4xl font-bold">X</button>
+        <a class="text-4xl font-black hover:text-orange-500 uppercase tracking-tighter italic text-white" href="#inicio">Inicio</a>
+        <a class="text-4xl font-black hover:text-orange-500 uppercase tracking-tighter italic text-white" href="#promociones">Ofertas</a>
+        <a class="text-4xl font-black hover:text-orange-500 uppercase tracking-tighter italic text-white" href="#menu">La Carta</a>
+        <a class="text-4xl font-black hover:text-orange-500 uppercase tracking-tighter italic text-white" href="#testimonios">Opiniones</a>
+        <a class="text-4xl font-black hover:text-orange-500 uppercase tracking-tighter italic text-white" href="#ubicacion">Ubicación</a>
+        <hr class="w-32 border-slate-700">
+        <button onclick="toggleCart(); document.getElementById('menuToggle').click()" class="bg-orange-600 px-10 py-4 rounded-full font-bold uppercase text-lg italic shadow-xl shadow-orange-600/30 text-white">🛒 Ver Carrito</button>
+    </div>
+
+    <script>
+        // --- SLIDER DINÁMICO HERO ---
+        let currentSlide = 0;
+        function cycleHeroSlides() {
+            const slides = document.querySelectorAll('.hero-slide');
+            if (slides.length > 0) {
+                slides[currentSlide].classList.remove('active');
+                currentSlide = (currentSlide + 1) % slides.length;
+                slides[currentSlide].classList.add('active');
+            }
+        }
+        setInterval(cycleHeroSlides, 5000);
+
+        // --- DATOS LOCALIZADOS (PERÚ) ---
+        const products = [
+            { id: 1, name: 'Clásica Terraza', price: 15.00, desc: 'Hot dog frankfurt, papas nativas y cremas.', img: 'https://imag.bonviveur.com/emplatado-final-de-las-salchipapas.jpg' },
+            { id: 2, name: 'Salchi Parrillera', price: 22.00, desc: 'Chorizo, panceta al carbón y papa amarilla.', img: 'https://peru.info/cms/files/publicacion/publicacion_20241115_123829.jpg' },
+            { id: 3, name: 'Salchipollo Grill', price: 20.00, desc: 'Pollo a la brasa deshilachado y papas nativas.', img: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec' },
+            { id: 4, name: 'Burguer Especial', price: 18.00, desc: '180g pura res, queso edam y huevo frito.', img: 'https://images.unsplash.com/photo-1550547660-d9450f859349' },
+            { id: 5, name: 'Alitas BBQ', price: 16.00, desc: '6 unidades con salsa ahumada y papas.', img: 'https://images.unsplash.com/photo-1562967914-608f82629710' },
+            { id: 6, name: 'Chicha Morada 1L', price: 10.00, desc: 'Receta de la casa con piña y membrillo.', img: 'https://images.unsplash.com/photo-1621506289937-a8e4df240d0b' }
+        ];
+
+        const promoData = [
+            { id: 101, name: 'Chupaca Fest', price: 55.00, desc: '2 Megas + 1 Pollo + Alitas BBQ + Inka 1.5L.', icon: '🌋' },
+            { id: 102, name: 'Dúo Burguer', price: 32.00, desc: '2 Hamburguesas Especiales + Papas G + 2 Chichas.', icon: '🍔' },
+            { id: 103, name: 'Mega Familiar', price: 65.00, desc: '2 Salchipollos + 2 Salchipapas + Bebida.', icon: '🍗' },
+            { id: 104, name: 'Combo Amigos', price: 38.00, desc: '3 Salchipapas Clásicas + Jarra de Chicha.', icon: '👫' },
+            { id: 105, name: 'Piqueo Terraza', price: 28.00, desc: 'Alitas x6 + Tequeños x6 + Papas al hilo.', icon: '🍟' },
+            { id: 106, name: 'Cena Pareja', price: 42.00, desc: '1 Salchipollo Grill + 1 Burger Deluxe + 2 Bebidas.', icon: '🥂' }
+        ];
+
+        const testimonialsData = [
+            { image: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=200', name: 'Ricardo L.', handle: '@ricardo_eats', comment: '¡La mejor salchipapa de Chupaca!', date: '08 Ene, 2026' },
+            { image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=200', name: 'Milagros P.', handle: '@mila_lima', comment: 'Las papas amarillas son otro nivel.', date: '05 Ene, 2026' },
+            { image: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=200&auto=format&fit=crop&q=60', name: 'Javier S.', handle: '@javier_vlog', comment: 'El delivery llegó caliente y muy rápido.', date: '02 Ene, 2026' },
+            { image: 'https://images.unsplash.com/photo-1527980965255-d3b416303d12?w=200&auto=format&fit=crop&q=60', name: 'Andrea M.', handle: '@andrea_foodie', comment: 'La chicha morada es súper natural.', date: '30 Dic, 2025' },
+        ];
+
+        let cart = [];
+        let orderData = {};
+
+        window.onload = () => {
+            renderMenu();
+            renderPromos();
+            renderTestimonials();
+            initInteractiveScroll();
+        };
+
+        function renderMenu() {
+            const grid = document.getElementById('menuGrid');
+            grid.innerHTML = products.map(p => `
+                <div class="bg-slate-800/40 border border-slate-700 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden card-hover group">
+                    <div class="h-32 sm:h-48 md:h-64 overflow-hidden relative text-white">
+                        <img src="${p.img}?auto=format&fit=crop&w=600&q=80" class="w-full h-full object-cover group-hover:scale-110 transition duration-700" alt="${p.name}">
+                    </div>
+                    <div class="p-3 md:p-8">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-2 md:mb-4">
+                            <h3 class="text-xs md:text-xl font-bold uppercase italic truncate w-full tracking-tighter text-white italic">${p.name}</h3>
+                            <span class="text-orange-500 font-black text-xs md:text-xl italic">S/ ${p.price.toFixed(2)}</span>
+                        </div>
+                        <p class="text-slate-400 text-[10px] md:text-sm mb-3 md:mb-6 line-clamp-2 italic font-medium">${p.desc}</p>
+                        <button onclick="addToCart(${p.id}, '${p.name}', ${p.price})" class="w-full bg-slate-900 group-hover:bg-orange-600 text-white py-2 md:py-3 rounded-xl md:rounded-2xl font-bold text-[10px] md:text-base transition active:scale-95 uppercase italic tracking-tighter">
+                            + Añadir
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderPromos() {
+            const container = document.getElementById('promoMarquee');
+            const doubled = [...promoData, ...promoData];
+            container.innerHTML = doubled.map(p => `
+                <div class="bg-slate-900 border border-slate-800 p-8 rounded-[3rem] w-80 shrink-0 flex flex-col items-center text-center shadow-2xl pointer-events-auto border-orange-500/10 hover:border-orange-500/50 transition">
+                    <span class="text-6xl mb-4 block">${p.icon}</span>
+                    <h3 class="text-2xl font-black uppercase italic tracking-tighter italic text-white italic">${p.name}</h3>
+                    <p class="text-xs text-slate-500 my-4 italic font-medium leading-relaxed">${p.desc}</p>
+                    <div class="text-orange-500 font-black mb-6 italic underline decoration-slate-800 tracking-tighter text-2xl">S/ ${p.price.toFixed(2)}</div>
+                    <button onclick="addToCart(${p.id}, '${p.name}', ${p.price})" class="w-full bg-orange-600 hover:bg-orange-500 text-white py-3 rounded-2xl font-black uppercase italic tracking-widest text-sm shadow-xl shadow-orange-600/20 active:scale-95">Agregar Combo</button>
+                </div>
+            `).join('');
+        }
+
+        function renderTestimonials() {
+            const row1 = document.getElementById('row1');
+            const row2 = document.getElementById('row2');
+            const createHTML = (c) => `
+                <div class="p-4 md:p-6 bg-slate-900 border border-slate-800 rounded-3xl mx-4 shadow-xl w-64 md:w-80 shrink-0 pointer-events-auto text-white">
+                    <div class="flex gap-3 text-white">
+                        <img class="size-10 rounded-full border border-orange-500" src="${c.image}" alt="${c.name}">
+                        <div class="flex flex-col text-white">
+                            <p class="font-bold text-white text-xs md:text-sm tracking-tighter italic">${c.name} <span class="text-blue-400">✔️</span></p>
+                            <span class="text-[9px] text-slate-500 italic uppercase font-black tracking-widest">${c.handle}</span>
+                        </div>
+                    </div>
+                    <p class="text-[11px] md:text-sm py-3 text-slate-300 italic font-medium">"${c.comment}"</p>
+                </div>
+            `;
+            const doubled = [...testimonialsData, ...testimonialsData];
+            row1.innerHTML = doubled.map(c => createHTML(c)).join('');
+            row2.innerHTML = doubled.map(c => createHTML(c)).join('');
+        }
+
+        function initInteractiveScroll() {
+            const containers = document.querySelectorAll('.marquee-container');
+            containers.forEach((container, index) => {
+                let isDown = false; let startX; let scrollLeft; let animationId;
+                let scrollSpeed = (index === 2) ? -0.8 : 0.8;
+                const autoScroll = () => {
+                    container.scrollLeft += scrollSpeed;
+                    if (container.scrollLeft >= (container.scrollWidth / 2)) container.scrollLeft = 0;
+                    else if (container.scrollLeft <= 0) container.scrollLeft = container.scrollWidth / 2;
+                    animationId = requestAnimationFrame(autoScroll);
+                };
+                autoScroll();
+                container.addEventListener('mousedown', (e) => { isDown = true; cancelAnimationFrame(animationId); startX = e.pageX - container.offsetLeft; scrollLeft = container.scrollLeft; });
+                container.addEventListener('mouseleave', () => { isDown = false; autoScroll(); });
+                container.addEventListener('mouseup', () => { isDown = false; autoScroll(); });
+                container.addEventListener('mousemove', (e) => { if(!isDown) return; e.preventDefault(); const walk = (e.pageX - container.offsetLeft - startX) * 2; container.scrollLeft = scrollLeft - walk; });
+                container.addEventListener('touchstart', (e) => { isDown = true; cancelAnimationFrame(animationId); startX = e.touches[0].pageX - container.offsetLeft; scrollLeft = container.scrollLeft; }, {passive: true});
+                container.addEventListener('touchend', () => { isDown = false; autoScroll(); });
+                container.addEventListener('touchmove', (e) => { if(!isDown) return; const walk = (e.touches[0].pageX - container.offsetLeft - startX) * 2; container.scrollLeft = scrollLeft - walk; }, {passive: true});
+            });
+        }
+
+        // --- LÓGICA CARRITO ---
+        function toggleCart() { document.getElementById('cartSidebar').classList.toggle('translate-x-full'); }
+        function addToCart(id, name, price) {
+            const item = cart.find(i => i.id === id);
+            if (item) item.qty++; else cart.push({ id, name, price, qty: 1 });
+            updateCartUI();
+            if(cart.length === 1) toggleCart();
+        }
+        function changeQty(id, delta) {
+            const item = cart.find(i => i.id === id);
+            if (item) { item.qty += delta; if (item.qty <= 0) cart = cart.filter(i => i.id !== id); updateCartUI(); }
+        }
+        function updateCartUI() {
+            const list = document.getElementById('cartItems');
+            list.innerHTML = cart.length === 0 ? `<div class="text-center text-slate-500 py-10 italic">Tu carrito está vacío...</div>` : cart.map(i => `
+                <div class="bg-slate-800/50 p-4 rounded-2xl flex justify-between items-center border border-slate-700/50">
+                    <div class="text-sm uppercase italic font-bold text-white"><p class="tracking-tighter">${i.name}</p><p class="text-orange-500 font-black">S/ ${(i.price * i.qty).toFixed(2)}</p></div>
+                    <div class="flex items-center gap-2 text-white"><button onclick="changeQty(${i.id}, -1)" class="w-7 h-7 bg-slate-700 rounded-full text-sm font-black">-</button><span class="text-sm font-black text-white">${i.qty}</span><button onclick="changeQty(${i.id}, 1)" class="w-7 h-7 bg-slate-700 rounded-full text-sm font-black">+</button></div>
+                </div>`).join('');
+            const total = cart.reduce((a, b) => a + (b.price * b.qty), 0);
+            document.getElementById('cartTotal').innerText = `S/ ${total.toFixed(2)}`;
+            document.getElementById('cartCount').innerText = cart.reduce((a, b) => a + b.qty, 0);
+        }
+
+        // --- CHECKOUT ---
+        function openCheckoutModal() { if (cart.length === 0) return; document.getElementById('checkoutModal').classList.remove('hidden'); document.getElementById('checkoutModal').classList.add('flex'); backToStep1(); }
+        function closeCheckoutModal() { document.getElementById('checkoutModal').classList.add('hidden'); }
+        function backToStep1() { document.getElementById('step1').classList.remove('step-hidden'); document.getElementById('step2').classList.add('step-hidden'); document.getElementById('btnDownloadPDF').classList.add('step-hidden'); }
+        document.getElementById('orderForm').onsubmit = (e) => {
+            e.preventDefault();
+            orderData = { name: document.getElementById('clientName').value, phone: document.getElementById('clientPhone').value, type: document.getElementById('orderType').value, address: document.getElementById('clientAddress').value || "Recojo en local", total: cart.reduce((a, b) => a + (b.price * b.qty), 0) };
+            document.getElementById('step1').classList.add('step-hidden'); document.getElementById('step2').classList.remove('step-hidden');
+            document.getElementById('orderSummary').innerHTML = cart.map(i => `<div class="flex justify-between border-b border-slate-700/30 pb-2 text-base uppercase tracking-tighter italic font-bold text-white"><span>${i.qty}x ${i.name}</span><span class="font-bold text-orange-400">S/ ${(i.price * i.qty).toFixed(2)}</span></div>`).join('') + `<div class="flex justify-between pt-4 text-xl font-black text-white italic tracking-tighter text-white"><span>TOTAL</span><span>S/ ${orderData.total.toFixed(2)}</span></div>`;
+            document.getElementById('clientInfoPreview').innerHTML = `<span>👤 ${orderData.name}</span><span>📞 ${orderData.phone}</span><span>📍 ${orderData.type}</span><span>🏠 ${orderData.address}</span>`;
+        };
+        function sendOrderToWhatsApp() {
+            let msg = `🔥 *PEDIDO - LA TERRAZA (CHUPACA)* 🔥\n👤 *Cliente:* ${orderData.name}\n📍 *Tipo:* ${orderData.type}\n🏠 *Dir:* ${orderData.address}\n\n🛒 *ORDEN:* \n`;
+            cart.forEach(i => msg += `- ${i.qty} x ${i.name} (S/ ${(i.price * i.qty).toFixed(2)})\n`);
+            msg += `\n💰 *TOTAL:* S/ ${orderData.total.toFixed(2)}\n_Confirmar pedido por favor._`;
+            window.open(`https://wa.me/51900000000?text=${encodeURIComponent(msg)}`, '_blank');
+            document.getElementById('btnDownloadPDF').classList.remove('step-hidden');
+            document.getElementById('btnWhatsApp').innerText = "✅ Pedido Enviado";
+        }
+        function downloadOrderPDF() {
+            const { jsPDF } = window.jspdf; const doc = new jsPDF();
+            doc.setFillColor(15, 23, 42); doc.rect(0, 0, 210, 40, 'F');
+            doc.setTextColor(249, 115, 22); doc.setFontSize(26); doc.text("LA TERRAZA - CHUPACA", 105, 25, { align: "center" });
+            doc.setTextColor(0,0,0); doc.setFontSize(10);
+            doc.text(`TICKET #${Math.floor(Math.random()*10000)}`, 14, 50);
+            doc.text(`Cliente: ${orderData.name} | Celular: ${orderData.phone}`, 14, 60);
+            doc.text(`Modalidad: ${orderData.type} | Dirección: ${orderData.address}`, 14, 70);
+            doc.autoTable({ startY: 80, head: [['Producto', 'Cant.', 'Precio', 'Subtotal']], body: cart.map(i => [i.name, i.qty, i.price.toFixed(2), (i.price * i.qty).toFixed(2)]), headStyles: { fillColor: [249, 115, 22] }});
+            doc.text(`TOTAL FINAL: S/ ${orderData.total.toFixed(2)}`, 140, doc.lastAutoTable.finalY + 15);
+            doc.save(`Ticket_LaTerraza_${orderData.name}.pdf`);
+            cart = []; updateCartUI(); closeCheckoutModal(); toggleCart();
+        }
+        document.getElementById('menuToggle').onclick = () => { document.getElementById('mobileMenu').classList.toggle('hidden'); document.getElementById('mobileMenu').classList.toggle('flex'); };
+    </script>
+</body>
+</html>
